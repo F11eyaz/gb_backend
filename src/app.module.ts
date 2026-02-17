@@ -10,7 +10,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import * as dotenv from 'dotenv'
 import { Offer } from './offer/entities/offer.entity';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
-import { DocumentModule } from './document/document.module';
 import { DriverProfileModule } from './driver-profile/driver-profile.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
@@ -35,7 +34,6 @@ dotenv.config()
     AuthModule,
     UsersModule,
     OfferModule,
-    DocumentModule,
     DriverProfileModule,
   ],
   controllers: [AppController],

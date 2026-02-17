@@ -14,99 +14,76 @@ export class DriverProfileService {
     private readonly driverProfileRepository: Repository<DriverProfile>,
   ) {}
 
-  async uploadFiles(driverProfileId: number, files: Express.Multer.File[]) {
-    const profile = await this.findOne(driverProfileId);
+  private async saveFiles(files: Express.Multer.File[]) {
     const uploadDir = join(__dirname, '..', '..', 'uploads');
-    const savedFiles = [];
-
-    for (const file of files) {
-      const fileName = `${Date.now()}-${file.originalname}`
-      const filePath = join(uploadDir, fileName);
-      await writeFile(filePath, file.buffer);
-      savedFiles.push({
-        id: Date.now(),
-        fileName: fileName,
-        path: filePath,
-        url: `http://localhost:3003/driver-profile/${encodeURIComponent(fileName)}`,
-        uploadedAt: new Date(),
-      });
-    }
-
-    // Добавляем новые файлы в существующий массив, а не заменяем его
-    profile.documents = [...(profile.documents || []), ...savedFiles];
-
-    return this.driverProfileRepository.save(profile);
+    return Promise.all(
+      files.map(async (file) => {
+        const fileName = `${Date.now()}-${file.originalname}`;
+        const filePath = join(uploadDir, fileName);
+        await writeFile(filePath, file.buffer);
+        return {
+          id: Date.now(),
+          fileName,
+          path: filePath,
+          url: `http://localhost:3003/driver-profile/${encodeURIComponent(fileName)}`,
+          uploadedAt: new Date(),
+        };
+      })
+    );
   }
 
   async create(
-    createDriverProfileDto: CreateDriverProfileDto,
+    dto: CreateDriverProfileDto,
     files: { documents?: Express.Multer.File[] },
     orderNumber: string,
   ) {
-    console.log(orderNumber)
-    const newProfile = this.driverProfileRepository.create({
+    const personalData = typeof dto.personalData === 'string'
+      ? JSON.parse(dto.personalData)
+      : dto.personalData || {};
+    let profile = this.driverProfileRepository.create({
       orderNumber,
-      personalData:
-        typeof createDriverProfileDto.personalData === 'string'
-          ? JSON.parse(createDriverProfileDto.personalData)
-          : createDriverProfileDto.personalData || {},
+      personalData,
       documents: [],
     });
-
-    let savedProfile = await this.driverProfileRepository.save(newProfile);
-
+    profile = await this.driverProfileRepository.save(profile);
     if (files?.documents?.length) {
-      savedProfile = await this.uploadFiles(savedProfile.id, files.documents);
+      const savedFiles = await this.saveFiles(files.documents);
+      profile.documents = [...(profile.documents || []), ...savedFiles];
+      profile = await this.driverProfileRepository.save(profile);
     }
-
-    return savedProfile;
+    return profile;
   }
 
-  async findProfile(orderNumber: string) {
-    return this.driverProfileRepository.findOne({where: {orderNumber}});
+  findProfile(orderNumber: string) {
+    return this.driverProfileRepository.findOne({ where: { orderNumber } });
   }
 
   async findOne(id: number) {
-    const profile = await this.driverProfileRepository.findOne({
-      where: { id },
-    });
-    if (!profile)
-      throw new NotFoundException(`Driver profile #${id} not found`);
+    const profile = await this.driverProfileRepository.findOne({ where: { id } });
+    if (!profile) throw new NotFoundException(`Driver profile #${id} not found`);
     return profile;
   }
 
   async update(
     id: number,
-    updateDriverProfileDto: UpdateDriverProfileDto,
+    dto: UpdateDriverProfileDto,
     files: { documents?: Express.Multer.File[] },
   ) {
     const profile = await this.findOne(id);
-
-    // Проверяем, является ли personalData строкой и парсим
-    let parsedPersonalData = updateDriverProfileDto.personalData;
-    if (typeof parsedPersonalData === 'string') {
+    let personalData = dto.personalData;
+    if (typeof personalData === 'string') {
       try {
-        parsedPersonalData = JSON.parse(parsedPersonalData);
-      } catch (error) {
+        personalData = JSON.parse(personalData);
+      } catch {
         throw new Error('Invalid JSON format for personalData');
       }
     }
-
-    // Обновляем personalData
-    profile.personalData = {
-      ...profile.personalData,
-      ...parsedPersonalData,
-    };
-
-    // Сохраняем обновленные данные профиля
-    const updatedProfile = await this.driverProfileRepository.save(profile);
-
-    // Загружаем файлы, если они есть
+    profile.personalData = { ...profile.personalData, ...personalData };
     if (files?.documents?.length) {
-      await this.uploadFiles(updatedProfile.id, files.documents);
+      const savedFiles = await this.saveFiles(files.documents);
+      profile.documents = [...(profile.documents || []), ...savedFiles];
     }
-
-    return updatedProfile;
+    return this.driverProfileRepository.save(profile);
   }
 
   async remove(id: number) {

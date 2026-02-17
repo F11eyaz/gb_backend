@@ -27,15 +27,9 @@ export class DriverProfileController {
   constructor(private readonly driverProfileService: DriverProfileService) {}
 
   @Get(':filename')
-  getFile(@Param('filename') filename, @Res() res: Response) {
-    const decodedFilename = decodeURIComponent(filename); // 👈 обязательный шаг
-
-    const filePath = join(__dirname, '..', '..', 'uploads', decodedFilename);
-
-    if (!existsSync(filePath)) {
-      throw new NotFoundException('Файл не найден');
-    }
-
+  getFile(@Param('filename') filename: string, @Res() res: Response) {
+    const filePath = join(__dirname, '..', '..', 'uploads', decodeURIComponent(filename));
+    if (!existsSync(filePath)) throw new NotFoundException('Файл не найден');
     return res.sendFile(filePath);
   }
 
@@ -47,43 +41,17 @@ export class DriverProfileController {
     schema: {
       type: 'object',
       properties: {
-        documents: {
-          type: 'array',
-          items: { type: 'string', format: 'binary' },
-        },
-        personalData: {
-          type: 'object',
-          properties: {
-            phone_check: { type: 'boolean' },
-            kaspi_kz_check: { type: 'boolean' },
-            get_contact_check: { type: 'boolean' },
-            technical_passport_call_check: { type: 'boolean' },
-            blacklist_check: { type: 'boolean' },
-            company_recommendations_check: { type: 'boolean' },
-            are_floors_even: { type: 'boolean' },
-            is_tent_intact: { type: 'boolean' },
-            has_seal_cable: { type: 'boolean' },
-            does_ref_support_mode: { type: 'boolean' },
-            is_ref_clean_no_smell: { type: 'boolean' },
-            has_self_writer: { type: 'boolean' },
-            is_physical_person: { type: 'boolean' },
-            phone_numbers: { type: 'string' },
-          },
-        },
+        documents: { type: 'array', items: { type: 'string', format: 'binary' } },
+        personalData: { type: 'object' },
       },
     },
   })
-  async create(
-    @Body() createDriverProfileDto: CreateDriverProfileDto,
+  create(
+    @Body() dto: CreateDriverProfileDto,
     @UploadedFiles() files: { documents?: Express.Multer.File[] },
     @Query('orderNumber') orderNumber: string,
   ) {
-    console.log('Полученные файлы:', files);
-    return this.driverProfileService.create(
-      createDriverProfileDto,
-      files,
-      orderNumber,
-    );
+    return this.driverProfileService.create(dto, files, orderNumber);
   }
 
   @Get()
@@ -104,38 +72,17 @@ export class DriverProfileController {
     schema: {
       type: 'object',
       properties: {
-        documents: {
-          type: 'array',
-          items: { type: 'string', format: 'binary' },
-        },
-        personalData: {
-          type: 'object',
-          properties: {
-            phone_check: { type: 'boolean' },
-            kaspi_kz_check: { type: 'boolean' },
-            get_contact_check: { type: 'boolean' },
-            technical_passport_call_check: { type: 'boolean' },
-            blacklist_check: { type: 'boolean' },
-            company_recommendations_check: { type: 'boolean' },
-            are_floors_even: { type: 'boolean' },
-            is_tent_intact: { type: 'boolean' },
-            has_seal_cable: { type: 'boolean' },
-            does_ref_support_mode: { type: 'boolean' },
-            is_ref_clean_no_smell: { type: 'boolean' },
-            has_self_writer: { type: 'boolean' },
-            is_physical_person: { type: 'boolean' },
-            phone_numbers: { type: 'string' },
-          },
-        },
+        documents: { type: 'array', items: { type: 'string', format: 'binary' } },
+        personalData: { type: 'object' },
       },
     },
   })
-  async update(
+  update(
     @Param('id') id: string,
-    @Body() updateDriverProfileDto: UpdateDriverProfileDto,
+    @Body() dto: UpdateDriverProfileDto,
     @UploadedFiles() files: { documents?: Express.Multer.File[] },
   ) {
-    return this.driverProfileService.update(+id, updateDriverProfileDto, files);
+    return this.driverProfileService.update(+id, dto, files);
   }
 
   @Delete(':id')
